@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>What Is ChatGPT Doing — An Interactive Walkthrough</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #FAF8F3;
+    --bg-raised: #FFFFFF;
+    --bg-card: #FFFFFF;
+    --bg-inset: #F3EFE5;
+    --ink: #1C1A16;
+    --ink-dim: #6B6457;
+    --ink-faint: #A39C8C;
+    --rule: #E4DFD3;
+    --rule-strong: #D4CCB8;
+    --signal: #B5481F;
+    --signal-soft: #F1DCCB;
+    --teal: #2C6E6B;
+    --teal-soft: #DCEAE8;
+    --plum: #6E4C72;
+    --serif: "Fraunces", Georgia, serif;
+    --mono: "JetBrains Mono", monospace;
+    --sans: "Inter", -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--sans); -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.01ms !important; transition-duration:0.01ms !important;}
+  }
+  ::selection{ background:var(--signal-soft); color:var(--signal); }
+
+  .label{
+    font-family:var(--mono); font-size:11px; letter-spacing:0.12em; text-transform:uppercase;
+    color:var(--ink-faint); display:flex; align-items:center; gap:8px;
+  }
+  .label .dot{ width:6px; height:6px; border-radius:50%; background:var(--signal); flex:none; }
+  .label.live .dot{ animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:0.2;} }
+
+  section{ position:relative; padding:110px 24px; max-width:980px; margin:0 auto; }
+  section.wide{ max-width:1180px; }
+  h2{
+    font-family:var(--serif); font-weight:600; font-size:clamp(28px,4.2vw,46px);
+    line-height:1.1; letter-spacing:-0.01em; margin:14px 0 18px; color:var(--ink);
+  }
+  h2 em{ font-style:italic; color:var(--signal); font-weight:500; }
+  p.lede{ font-size:18px; line-height:1.65; color:var(--ink-dim); max-width:660px; margin:0 0 36px; }
+  p.lede strong{ color:var(--ink); font-weight:600; }
+  p.lede em{ color:var(--ink); font-style:italic; }
+
+  .card{
+    background:var(--bg-card); border:1px solid var(--rule); border-radius:14px;
+    padding:28px; box-shadow: 0 1px 2px rgba(28,26,22,0.04);
+  }
+
+  /* ---------------- Trajectory strip ---------------- */
+  #strip-wrap{
+    position:sticky; top:0; z-index:50; background:rgba(250,248,243,0.92);
+    backdrop-filter:blur(10px); border-bottom:1px solid var(--rule);
+  }
+  #strip-inner{ max-width:1180px; margin:0 auto; padding:10px 24px; display:flex; align-items:center; gap:16px; }
+  #strip-title{ font-family:var(--mono); font-size:11px; color:var(--ink-faint); flex:none; white-space:nowrap; }
+  #strip-canvas{ flex:1; height:34px; }
+  #strip-stage{ font-family:var(--mono); font-size:11px; color:var(--signal); flex:none; white-space:nowrap; text-align:right; min-width:130px;}
+
+  /* ---------------- Hero ---------------- */
+  #hero{ padding-top:72px; padding-bottom:90px; }
+  #hero .kicker{ font-family:var(--mono); font-size:12px; letter-spacing:0.14em; color:var(--teal); text-transform:uppercase; margin-bottom:18px;}
+  #hero h1{
+    font-family:var(--serif); font-weight:600; font-size:clamp(38px,6.4vw,76px);
+    line-height:1.04; letter-spacing:-0.02em; margin:0 0 28px; max-width:880px; color:var(--ink);
+  }
+  #hero h1 .it{ font-style:italic; color:var(--signal); font-weight:500; }
+  #hero .sub{ font-size:19px; line-height:1.65; color:var(--ink-dim); max-width:600px; margin-bottom:46px; }
+  .scrolldown{ display:inline-flex; align-items:center; gap:8px; margin-top:48px; font-family:var(--mono); font-size:12px; color:var(--ink-faint); }
+
+  /* ---------------- Generic prediction widget ---------------- */
+  .predict-input{
+    width:100%; background:var(--bg-inset); border:1px solid var(--rule); border-radius:10px;
+    color:var(--ink); font-family:var(--mono); font-size:16px; padding:14px 16px; outline:none;
+  }
+  .predict-input:focus{ border-color:var(--signal); }
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .chip{
+    font-family:var(--mono); font-size:12px; padding:6px 12px; border-radius:20px;
+    border:1px solid var(--rule); color:var(--ink-dim); cursor:pointer; background:var(--bg-card);
+    transition: border-color .15s, color .15s;
+  }
+  .chip:hover{ border-color:var(--teal); color:var(--ink); }
+
+  .bars{ margin-top:22px; display:flex; flex-direction:column; gap:8px; }
+  .bar-row{ display:grid; grid-template-columns:120px 1fr 56px; align-items:center; gap:12px; }
+  .bar-word{ font-family:var(--mono); font-size:14px; color:var(--ink); text-align:right; }
+  .bar-track{ height:20px; background:var(--bg-inset); border-radius:5px; overflow:hidden; position:relative;}
+  .bar-fill{ height:100%; background:linear-gradient(90deg, #D98B5F, var(--signal)); border-radius:5px; transition: width .45s cubic-bezier(.2,.8,.2,1); }
+  .bar-pct{ font-family:var(--mono); font-size:12px; color:var(--ink-faint); }
+
+  /* ---------------- Temperature ---------------- */
+  .temp-slider-wrap{ margin:30px 0 8px; }
+  input[type=range]{
+    -webkit-appearance:none; width:100%; height:4px; border-radius:2px;
+    background: linear-gradient(90deg, var(--teal), var(--signal), var(--plum));
+    outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:18px; height:18px; border-radius:50%;
+    background:var(--ink); border:3px solid var(--bg-card); cursor:pointer; margin-top:-7px;
+    box-shadow:0 0 0 1px var(--rule-strong);
+  }
+  .temp-readout{ display:flex; justify-content:space-between; font-family:var(--mono); font-size:12px; color:var(--ink-faint); margin-top:6px;}
+  .temp-readout .val{ color:var(--signal); font-size:16px; font-weight:600; }
+  .temp-output{
+    font-family:var(--mono); font-size:15px; line-height:1.8; color:var(--ink);
+    background:var(--bg-inset); border:1px solid var(--rule); border-radius:10px;
+    padding:18px 20px; margin-top:22px; min-height:90px;
+  }
+  .temp-output .tok{ display:inline-block; opacity:0; animation: tokIn .3s forwards; }
+  @keyframes tokIn{ from{opacity:0; transform:translateY(3px);} to{opacity:1; transform:none;} }
+  .regen-btn{
+    font-family:var(--mono); font-size:12px; letter-spacing:0.06em; text-transform:uppercase;
+    background:var(--bg-card); color:var(--ink); border:1px solid var(--rule-strong); border-radius:8px;
+    padding:10px 18px; cursor:pointer; margin-top:16px; transition:border-color .15s, background .15s;
+  }
+  .regen-btn:hover{ border-color:var(--signal); background:var(--signal-soft); }
+
+  /* ---------------- Combinatorics ---------------- */
+  .combo-grid{ display:grid; grid-template-columns: repeat(3,1fr); gap:16px; margin-top:36px;}
+  @media(max-width:760px){ .combo-grid{grid-template-columns:1fr;} }
+  .combo-card{ background:var(--bg-card); border:1px solid var(--rule); border-radius:12px; padding:22px; }
+  .combo-n{ font-family:var(--mono); font-size:12px; color:var(--ink-faint); margin-bottom:10px;}
+  .combo-bar{ height:10px; border-radius:5px; background:var(--bg-inset); overflow:hidden; margin-bottom:14px;}
+  .combo-bar i{ display:block; height:100%; background:var(--teal); border-radius:5px; }
+  .combo-val{ font-family:var(--mono); font-size:22px; color:var(--ink); font-weight:600; }
+  .combo-label{ font-size:13px; color:var(--ink-dim); margin-top:4px; }
+
+  /* ---------------- Model fitting (NEW) ---------------- */
+  #fit-stage{ width:100%; height:380px; background:var(--bg-card); border:1px solid var(--rule); border-radius:14px; margin-top:30px; }
+  .fit-controls{ display:flex; gap:10px; margin-top:18px; flex-wrap:wrap; }
+  .fit-btn{
+    font-family:var(--mono); font-size:12px; padding:9px 16px; border-radius:8px;
+    border:1px solid var(--rule-strong); background:var(--bg-card); color:var(--ink-dim); cursor:pointer;
+    transition: all .15s;
+  }
+  .fit-btn.active{ background:var(--ink); color:var(--bg-card); border-color:var(--ink); }
+  .fit-readout{ font-family:var(--mono); font-size:12px; color:var(--ink-faint); margin-top:14px; }
+  .fit-readout b{ color:var(--signal); }
+
+  /* ---------------- Neuron (NEW) ---------------- */
+  .neuron-wrap{ display:grid; grid-template-columns: 1fr 1.1fr; gap:40px; margin-top:32px; align-items:center; }
+  @media(max-width:820px){ .neuron-wrap{ grid-template-columns:1fr; } }
+  .neuron-controls .slider-row{ margin-bottom:22px; }
+  .slider-row label{ display:flex; justify-content:space-between; font-family:var(--mono); font-size:12px; color:var(--ink-dim); margin-bottom:8px;}
+  .slider-row label .v{ color:var(--signal); font-weight:600; }
+  #neuron-svg{ width:100%; height:260px; }
+  .neuron-output-readout{
+    margin-top:18px; font-family:var(--mono); font-size:13px; color:var(--ink-dim);
+    background:var(--bg-inset); border:1px solid var(--rule); border-radius:10px; padding:14px 16px;
+  }
+  .neuron-output-readout b{ color:var(--ink); font-size:16px; }
+
+  /* ---------------- Training / loss descent (NEW) ---------------- */
+  #train-stage{ width:100%; height:340px; background:var(--bg-card); border:1px solid var(--rule); border-radius:14px; margin-top:30px; }
+  .train-controls{ display:flex; align-items:center; gap:16px; margin-top:18px; flex-wrap:wrap; }
+  .examples-slider-wrap{ flex:1; min-width:220px; }
+  .train-readout{ font-family:var(--mono); font-size:12px; color:var(--ink-faint); }
+  .train-readout .loss-val{ color:var(--signal); font-weight:600; font-size:14px; }
+
+  /* ---------------- Embeddings ---------------- */
+  #embed-stage{ position:relative; width:100%; height:520px; background:var(--bg-card);
+    border:1px solid var(--rule); border-radius:14px; overflow:hidden; margin-top:30px; cursor:grab; }
+  #embed-svg{ width:100%; height:100%; }
+  .embed-pt{ cursor:pointer; }
+  .embed-pt circle{ transition: r .15s; }
+  .embed-pt text{ font-family:var(--mono); font-size:12px; fill:var(--ink-dim); pointer-events:none; }
+  .embed-pt:hover circle{ r:9; }
+  .embed-pt:hover text{ fill:var(--ink); }
+  .embed-legend{ display:flex; gap:18px; flex-wrap:wrap; margin-top:14px; }
+  .legend-item{ display:flex; align-items:center; gap:7px; font-family:var(--mono); font-size:11px; color:var(--ink-dim); }
+  .legend-dot{ width:9px; height:9px; border-radius:50%; }
+
+  /* ---------------- Attention ---------------- */
+  .sentence{ display:flex; flex-wrap:wrap; gap:8px; margin-top:34px; font-family:var(--serif); font-size:26px; }
+  .word-tok{ cursor:pointer; padding:4px 8px; border-radius:6px; transition: background .2s, color .2s; color:var(--ink-dim); }
+  .word-tok.active{ background:var(--ink); color:var(--bg-card); font-weight:600; }
+  .word-tok.lit{ color:var(--ink); }
+  .attn-hint{ margin-top:18px; font-family:var(--mono); font-size:12px; color:var(--ink-faint); }
+
+  /* ---------------- Generation loop ---------------- */
+  .loop-output{ font-family:var(--serif); font-size:22px; line-height:1.7; color:var(--ink); min-height:130px; margin-top:30px; }
+  .loop-output .tk{ opacity:0; animation: tokIn .25s forwards; }
+  .loop-controls{ display:flex; align-items:center; gap:14px; margin-top:20px; flex-wrap:wrap; }
+  .play-btn{
+    font-family:var(--mono); font-size:13px; background:var(--ink); color:var(--bg-card); border:none;
+    border-radius:8px; padding:11px 22px; cursor:pointer; font-weight:600; letter-spacing:0.02em;
+  }
+  .play-btn:disabled{ opacity:0.4; cursor:default; }
+  .step-counter{ font-family:var(--mono); font-size:12px; color:var(--ink-faint); }
+
+  /* ---------------- Closing ---------------- */
+  #closing{ text-align:left; padding-bottom:160px; }
+  #closing .big-line{
+    font-family:var(--serif); font-style:italic; font-weight:500; font-size:clamp(24px,3.4vw,34px);
+    line-height:1.45; color:var(--ink); max-width:760px;
+  }
+  #closing .source{ margin-top:60px; font-family:var(--mono); font-size:12px; color:var(--ink-faint); }
+  #closing .source a{ color:var(--teal); }
+
+  .section-divider{ display:flex; align-items:center; gap:14px; margin-bottom:6px; }
+  .section-divider .ln{ flex:1; height:1px; background:var(--rule); }
+</style>
+</head>
+<body>
+
+<div id="strip-wrap">
+  <div id="strip-inner">
+    <span id="strip-title">trajectory</span>
+    <svg id="strip-canvas"></svg>
+    <span id="strip-stage">— scroll to begin —</span>
+  </div>
+</div>
+
+<!-- ============ HERO ============ -->
+<section id="hero">
+  <div class="kicker">An interactive companion to Stephen Wolfram's essay</div>
+  <h1>What is ChatGPT<br><span class="it">actually</span> doing?</h1>
+  <p class="sub">It has no understanding, no plan, no model of truth. At every single step, it is doing one small, mechanical thing: guessing the next word. Type something below and watch it happen.</p>
+
+  <div id="hero-demo" class="card">
+    <div class="label live"><span class="dot"></span> live prediction</div>
+    <input class="predict-input" id="hero-input" value="The best thing about AI is its ability to" spellcheck="false">
+    <div class="chips">
+      <button class="chip" data-fill="The cat sat on the">the cat sat on the</button>
+      <button class="chip" data-fill="Once upon a">once upon a</button>
+      <button class="chip" data-fill="The weather today is">the weather today is</button>
+      <button class="chip" data-fill="She opened the door and">she opened the door and</button>
+    </div>
+    <div class="bars" id="hero-bars"></div>
+  </div>
+  <div class="scrolldown">↓ scroll — nine small machines, one idea</div>
+</section>
+
+<!-- ============ 1. continuation ============ -->
+<section id="s1">
+  <div class="section-divider"><span class="label"><span class="dot"></span> 1 — continuation</span><span class="ln"></span></div>
+  <h2>It never "knows" the next word.<br>It <em>ranks</em> it.</h2>
+  <p class="lede">For any text so far, the model produces a ranked list of candidate next words, each with a probability — derived from patterns across enormous amounts of text it was trained on. <strong>Try editing the sentence above</strong> and watch the ranking in the hero panel update.</p>
+</section>
+
+<!-- ============ 2. combinatorics ============ -->
+<section id="s2" class="wide">
+  <div class="section-divider"><span class="label"><span class="dot"></span> 2 — why not just memorize?</span><span class="ln"></span></div>
+  <h2>Why not just look up<br>what word follows what?</h2>
+  <p class="lede">With roughly 40,000 common English words, the number of possible word sequences explodes far faster than any amount of text — even the entire internet — could ever cover. A model has to find a shortcut.</p>
+  <div class="combo-grid" id="combo-grid"></div>
+  <p class="lede" style="margin-top:28px; font-size:14px;">By a 20-word fragment, the number of possible sequences exceeds the number of particles in the observable universe. The model can't memorize language — it has to <em>generalize</em> it. That's what the rest of this page is about.</p>
+</section>
+
+<!-- ============ 3. what is a model (NEW) ============ -->
+<section id="s3">
+  <div class="section-divider"><span class="label"><span class="dot"></span> 3 — what a model even is</span><span class="ln"></span></div>
+  <h2>A model isn't a memory.<br>It's a <em>shape</em> fit to data.</h2>
+  <p class="lede">Before neural nets: imagine timing a ball dropped from different floors of a building. You could just memorize each measurement — or you could fit a <strong>curve</strong> through them, and use that curve to predict floors you never measured. The choice of curve matters enormously.</p>
+  <svg id="fit-stage" viewBox="0 0 760 380"></svg>
+  <div class="fit-controls">
+    <button class="fit-btn" data-fit="linear">straight line</button>
+    <button class="fit-btn active" data-fit="quadratic">curved fit</button>
+    <button class="fit-btn" data-fit="wiggly">wiggly fit</button>
+  </div>
+  <div class="fit-readout" id="fit-readout"></div>
+</section>
+
+<!-- ============ 4. neuron mechanics (NEW) ============ -->
+<section id="s4" class="wide">
+  <div class="section-divider"><span class="label"><span class="dot"></span> 4 — a single neuron</span><span class="ln"></span></div>
+  <h2>Every neuron does<br>one tiny, dumb thing.</h2>
+  <p class="lede">A neuron takes its inputs, multiplies each by a <strong>weight</strong>, adds them up plus a constant — then passes the result through a simple threshold function (here, "if negative, output zero"). That's the entire computation. Adjust the weights and watch what the neuron decides.</p>
+  <div class="neuron-wrap">
+    <div class="neuron-controls">
+      <div class="slider-row">
+        <label>weight w₁ <span class="v" id="w1-val">0.8</span></label>
+        <input type="range" id="w1-slider" min="-100" max="100" value="80">
+      </div>
+      <div class="slider-row">
+        <label>weight w₂ <span class="v" id="w2-val">-0.4</span></label>
+        <input type="range" id="w2-slider" min="-100" max="100" value="-40">
+      </div>
+      <div class="slider-row">
+        <label>bias b <span class="v" id="b-val">0.1</span></label>
+        <input type="range" id="b-slider" min="-100" max="100" value="10">
+      </div>
+      <div class="neuron-output-readout">
+        output = ReLU(w₁·x₁ + w₂·x₂ + b)<br>
+        for this point: <b id="neuron-out-val">—</b>
+      </div>
+    </div>
+    <svg id="neuron-svg" viewBox="0 0 480 260"></svg>
+  </div>
+</section>
+
+<!-- ============ 5. training / loss descent (NEW) ============ -->
+<section id="s5">
+  <div class="section-divider"><span class="label"><span class="dot"></span> 5 — training</span><span class="ln"></span></div>
+  <h2>Training = nudging every weight<br>a little closer to "less wrong."</h2>
+  <p class="lede">A network starts with random weights — useless. Training shows it examples, measures how wrong its output is (the "loss"), and adjusts every weight slightly to reduce that error. Repeat millions of times. <strong>Drag the slider</strong> to simulate more training examples and watch the fitted curve (orange) converge on the true pattern (dotted).</p>
+  <svg id="train-stage" viewBox="0 0 760 340"></svg>
+  <div class="train-controls">
+    <div class="examples-slider-wrap">
+      <input type="range" id="train-slider" min="0" max="100" value="0">
+    </div>
+    <div class="train-readout">examples seen: <span id="train-n">0</span> &nbsp;·&nbsp; loss: <span class="loss-val" id="train-loss">1.00</span></div>
+  </div>
+</section>
+
+<!-- ============ 6. embeddings ============ -->
+<section id="s6" class="wide">
+  <div class="section-divider"><span class="label"><span class="dot"></span> 6 — meaning space</span><span class="ln"></span></div>
+  <h2>Once trained, words live<br>at <em>coordinates</em>.</h2>
+  <p class="lede">This is what all that weight-adjusting was for: every word becomes a list of numbers — an "embedding" — placing it as a point in a high-dimensional meaning space. Words used in similar contexts end up near each other. This is a simplified 2D slice. <strong>Hover or drag</strong> to explore.</p>
+  <div id="embed-stage">
+    <svg id="embed-svg" viewBox="-400 -260 800 520"></svg>
+  </div>
+  <div class="embed-legend" id="embed-legend"></div>
+</section>
+
+<!-- ============ 7. attention ============ -->
+<section id="s7">
+  <div class="section-divider"><span class="label"><span class="dot"></span> 7 — attention</span><span class="ln"></span></div>
+  <h2>To predict the next word,<br>it looks <em>back</em> — selectively.</h2>
+  <p class="lede">Not every earlier word matters equally. "Attention" lets the model weigh distant words more or less heavily depending on what it's about to generate. <strong>Click a word</strong> to see which earlier words it leans on most.</p>
+  <div class="sentence" id="attn-sentence"></div>
+  <div class="attn-hint">click any word — highlight brightness ≈ attention weight</div>
+</section>
+
+<!-- ============ 8. full loop ============ -->
+<section id="s8">
+  <div class="section-divider"><span class="label"><span class="dot"></span> 8 — the full loop</span><span class="ln"></span></div>
+  <h2>Put it together:<br>one word, on repeat, forever.</h2>
+  <p class="lede">That's the entire trick. Embed the text so far → run it through trained weights → get next-word probabilities → sample one (at some temperature) → append it → repeat. Nothing more mystical happens at any step.</p>
+  <div class="card">
+    <div class="loop-output" id="loop-output">Once upon a</div>
+    <div class="loop-controls">
+      <button class="play-btn" id="loop-play">▶ run the loop</button>
+      <span class="step-counter" id="loop-counter">step 0 / 12</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CLOSING ============ -->
+<section id="closing">
+  <div class="section-divider"><span class="label"><span class="dot"></span> the punchline</span><span class="ln"></span></div>
+  <p class="big-line">"The success of ChatGPT is&nbsp;… suggesting that we can expect there to be major new&nbsp;'laws of language' — and effectively&nbsp;'laws of thought' — out there to discover."</p>
+  <p class="lede" style="margin-top:28px;">Nothing above is the real GPT-3 or GPT-4 — it's a small, honest stand-in built to make the mechanism legible. The real model does the same steps: predicting, sampling, weighing, embedding — just with 175 billion weights instead of a few hundred, and a meaning space with thousands of dimensions instead of two.</p>
+  <div class="source">Concepts and the closing quote adapted from Stephen Wolfram, <a href="https://writings.stephenwolfram.com/2023/02/what-is-chatgpt-doing-and-why-does-it-work/" target="_blank">"What Is ChatGPT Doing … and Why Does It Work?"</a> (Feb 2023)</div>
+</section>
+
+<script>
+// ---- Curated language data driving the live demos ----
+// Not a real trained LM — a small hand-built statistical table standing in for
+// "billions of pages of text," so interactions are genuinely data-driven rather than scripted.
+
+const CORPUS_NEXT = {
+  // seed phrase tail (last 1-2 words, lowercased) -> ranked [word, weight]
+  "the best thing about ai is its ability to": [
+    ["learn",420],["understand",310],["generate",290],["process",260],["adapt",180],
+    ["predict",150],["create",140],["analyze",120],["improve",95],["reason",70],
+    ["dance",4],["forget",3],["sleep",2]
+  ],
+  "the cat sat on the": [
+    ["mat",520],["floor",240],["chair",190],["roof",150],["windowsill",90],
+    ["table",80],["fence",60],["bed",55],["porch",30],["keyboard",18]
+  ],
+  "once upon a": [
+    ["time",980],["midnight",12],["dream",9],["star",6]
+  ],
+  "i think therefore i": [
+    ["am",990],["exist",30],["think",4]
+  ],
+  "the weather today is": [
+    ["sunny",260],["cold",240],["rainy",210],["warm",190],["cloudy",170],
+    ["pleasant",90],["terrible",60],["mild",55],["humid",40],["perfect",30]
+  ],
+  "she opened the door and": [
+    ["walked",310],["saw",280],["stepped",230],["found",190],["screamed",60],
+    ["smiled",90],["paused",70],["gasped",40],["entered",150],["froze",35]
+  ],
+  "in the beginning there was": [
+    ["nothing",330],["light",300],["darkness",260],["chaos",110],["silence",90],
+    ["god",80],["water",40]
+  ],
+  "the stock market": [
+    ["rose",260],["fell",250],["crashed",90],["rallied",110],["stabilized",80],
+    ["closed",230],["opened",200],["surged",140],["plunged",95]
+  ],
+  "machine learning models": [
+    ["learn",290],["require",260],["predict",250],["generalize",170],["overfit",120],
+    ["improve",150],["fail",70],["scale",110],["adapt",90]
+  ],
+  "default": [
+    ["the",890],["a",760],["to",710],["of",690],["and",640],["in",520],
+    ["that",410],["is",400],["was",370],["it",350]
+  ]
+};
+
+function lookupKey(text){
+  const norm = text.trim().toLowerCase().replace(/[^a-z0-9' ]/g,"");
+  if (CORPUS_NEXT[norm]) return norm;
+  // try matching on last 1-4 words against known keys
+  const words = norm.split(/\s+/).filter(Boolean);
+  for (let n = Math.min(8, words.length); n >= 1; n--){
+    const tail = words.slice(-n).join(" ");
+    for (const key in CORPUS_NEXT){
+      if (key === "default") continue;
+      if (key.endsWith(tail) || key === tail) return key;
+    }
+  }
+  return "default";
+}
+
+function getPredictions(text){
+  const key = lookupKey(text);
+  const raw = CORPUS_NEXT[key];
+  const total = raw.reduce((s,[,w])=>s+w,0);
+  return raw
+    .map(([word,w]) => ({ word, p: w/total }))
+    .sort((a,b)=>b.p-a.p);
+}
+
+// temperature sampling over a ranked list
+function sampleWithTemperature(predictions, temperature){
+  if (temperature <= 0.05){
+    return predictions[0].word;
+  }
+  // softmax-style reweighting using log-probs / temperature
+  const logits = predictions.map(p => Math.log(p.p + 1e-9) / temperature);
+  const max = Math.max(...logits);
+  const exps = logits.map(l => Math.exp(l - max));
+  const sum = exps.reduce((a,b)=>a+b,0);
+  const probs = exps.map(e => e/sum);
+  let r = Math.random();
+  for (let i=0;i<probs.length;i++){
+    r -= probs[i];
+    if (r <= 0) return predictions[i].word;
+  }
+  return predictions[predictions.length-1].word;
+}
+
+// ---- 2D "meaning space" embedding coordinates (hand-placed, illustrative) ----
+const EMBEDDING_WORDS = [
+  // animals cluster
+  {w:"cat", x:-260, y:-90, cat:"animal"},
+  {w:"dog", x:-230, y:-60, cat:"animal"},
+  {w:"lion", x:-280, y:-30, cat:"animal"},
+  {w:"tiger", x:-300, y:-55, cat:"animal"},
+  {w:"horse", x:-220, y:-100, cat:"animal"},
+  {w:"eagle", x:-190, y:-150, cat:"animal"},
+  {w:"crocodile", x:-330, y:10, cat:"animal"},
+  {w:"alligator", x:-340, y:25, cat:"animal"},
+  // plants cluster
+  {w:"turnip", x:-60, y:160, cat:"plant"},
+  {w:"carrot", x:-40, y:175, cat:"plant"},
+  {w:"oak", x:-10, y:140, cat:"plant"},
+  {w:"rose", x:10, y:165, cat:"plant"},
+  {w:"fern", x:-80, y:130, cat:"plant"},
+  // royalty / people cluster
+  {w:"king", x:180, y:-180, cat:"person"},
+  {w:"queen", x:210, y:-150, cat:"person"},
+  {w:"prince", x:150, y:-150, cat:"person"},
+  {w:"man", x:140, y:-230, cat:"person"},
+  {w:"woman", x:170, y:-210, cat:"person"},
+  // tech cluster
+  {w:"computer", x:250, y:60, cat:"tech"},
+  {w:"algorithm", x:290, y:40, cat:"tech"},
+  {w:"network", x:270, y:90, cat:"tech"},
+  {w:"data", x:230, y:20, cat:"tech"},
+  // emotion cluster
+  {w:"joy", x:60, y:-30, cat:"emotion"},
+  {w:"happiness", x:90, y:-10, cat:"emotion"},
+  {w:"sorrow", x:70, y:30, cat:"emotion"},
+  {w:"grief", x:95, y:55, cat:"emotion"},
+  {w:"fear", x:40, y:60, cat:"emotion"},
+  // far outlier to demonstrate "far apart in meaning"
+  {w:"eagle ", x:-150, y:-190, cat:"animal"},
+];
+
+// crane: ambiguous word with two meanings -> two nearby "senses"
+const CRANE_SENSES = [
+  {label:"crane (bird)", x:-200, y:-140, near:["eagle","stork"]},
+  {label:"crane (machine)", x:240, y:80, near:["forklift","excavator"]},
+];
+
+// ---- Curve-fitting demo data (cannonball-drop style) ----
+// "floor number" -> "time to fall" -- idealized, with slight noise, like Wolfram's example
+const FLOOR_DATA = [
+  {x:1, y:0.45},{x:2,y:0.64},{x:3,y:0.78},{x:4,y:0.91},{x:5,y:1.02},
+  {x:6,y:1.10},{x:7,y:1.21},{x:8,y:1.27},{x:9,y:1.35},{x:10,y:1.42},
+];
+function fitLinear(x){ return 0.155*x + 0.32; }                 // underfits the curve
+function fitQuadratic(x){ return -0.0065*x*x + 0.19*x + 0.27; } // good fit
+function fitWiggly(x){ return 0.7 + 0.5*Math.sin(x*0.9) + 0.04*x; } // overfit / wrong structure
+
+// ---- Tiny neural net training demo: learning a curve as examples increase ----
+function trueFn(x){ return x*x; }
+function netApprox(x, progress){
+  const t = trueFn(x);
+  const noise = (1-progress) * (Math.sin(x*9 + progress*5) * 0.35) * (1-progress);
+  const guess = t*progress + (1-progress)*(0.15);
+  return guess + noise;
+}
+
+// ---- single neuron demo: weighted sum + activation ----
+function relu(v){ return Math.max(0, v); }
+function neuronOutput(x1, x2, w1, w2, b){
+  return relu(w1*x1 + w2*x2 + b);
+}
+
+</script>
+<script>
+// ============================================================
+// Trajectory strip
+// ============================================================
+const stripSvg = document.getElementById('strip-canvas');
+const stripStage = document.getElementById('strip-stage');
+const stripNS = "http://www.w3.org/2000/svg";
+let stripDots = [];
+
+function stripResize(){
+  const w = stripSvg.clientWidth, h = stripSvg.clientHeight;
+  stripSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+}
+function pushStripDot(kind){
+  stripResize();
+  const w = stripSvg.clientWidth, h = stripSvg.clientHeight;
+  stripDots.push(kind);
+  if (stripDots.length > 60) stripDots.shift();
+  stripSvg.innerHTML = '';
+  const n = stripDots.length;
+  const colors = {pred:'#B5481F', fit:'#6E4C72', neuron:'#2C6E6B', train:'#B5481F', embed:'#2C6E6B', attn:'#B5481F', loop:'#1C1A16', temp:'#6E4C72'};
+  stripDots.forEach((k,i)=>{
+    const x = n<=1 ? w-10 : 10 + (i/(n-1))*(w-20);
+    const y = h/2 + Math.sin(i*0.7)*6;
+    if (i>0){
+      const px = n<=1?w-10:10 + ((i-1)/(n-1))*(w-20);
+      const py = h/2 + Math.sin((i-1)*0.7)*6;
+      const line = document.createElementNS(stripNS,'line');
+      line.setAttribute('x1',px); line.setAttribute('y1',py);
+      line.setAttribute('x2',x); line.setAttribute('y2',y);
+      line.setAttribute('stroke', '#E4DFD3'); line.setAttribute('stroke-width','1.5');
+      stripSvg.appendChild(line);
+    }
+    const c = document.createElementNS(stripNS,'circle');
+    c.setAttribute('cx',x); c.setAttribute('cy',y); c.setAttribute('r', i===n-1?4:2.5);
+    c.setAttribute('fill', colors[k]||'#A39C8C');
+    c.setAttribute('opacity', i===n-1 ? 1 : 0.5);
+    stripSvg.appendChild(c);
+  });
+}
+window.addEventListener('resize', stripResize);
+stripResize();
+
+const stageNames = {
+  s1:'continuation', s2:'combinatorics', s3:'curve fitting', s4:'a single neuron',
+  s5:'training', s6:'meaning space', s7:'attention', s8:'generation loop', closing:'synthesis'
+};
+const sectionEls = Object.keys(stageNames).map(id=>document.getElementById(id));
+const io = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{ if (e.isIntersecting){ stripStage.textContent = stageNames[e.target.id]; } });
+}, {rootMargin:"-40% 0px -40% 0px"});
+sectionEls.forEach(el=> el && io.observe(el));
+
+// ============================================================
+// Hero / Section 1 — live next-word prediction
+// ============================================================
+const heroInput = document.getElementById('hero-input');
+const heroBars = document.getElementById('hero-bars');
+
+function renderBars(container, predictions, max=7){
+  const top = predictions.slice(0, max);
+  container.innerHTML = top.map(p => `
+    <div class="bar-row">
+      <div class="bar-word">${p.word}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(p.p*100).toFixed(1)}%"></div></div>
+      <div class="bar-pct">${(p.p*100).toFixed(0)}%</div>
+    </div>
+  `).join('');
+}
+function updateHero(){
+  const preds = getPredictions(heroInput.value);
+  renderBars(heroBars, preds);
+  pushStripDot('pred');
+}
+function debounce(fn, ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a), ms); }; }
+heroInput.addEventListener('input', debounce(updateHero, 120));
+document.querySelectorAll('.chip').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    heroInput.value = btn.dataset.fill;
+    updateHero();
+    document.getElementById('hero-demo').scrollIntoView({behavior:'smooth', block:'center'});
+  });
+});
+updateHero();
+
+// ============================================================
+// Section 2 — combinatorics
+// ============================================================
+const comboData = [
+  {n:'1-gram', val: 40000, label:'single words — already a lot', bar:100},
+  {n:'2-gram', val: 1600000000, label:'1.6 billion possible word pairs', bar:8},
+  {n:'3-gram', val: 60000000000000, label:'60 trillion possible triples', bar:1},
+];
+document.getElementById('combo-grid').innerHTML = comboData.map(d=>`
+  <div class="combo-card">
+    <div class="combo-n">${d.n} sequences</div>
+    <div class="combo-bar"><i style="width:${d.bar}%"></i></div>
+    <div class="combo-val">${d.val.toLocaleString()}</div>
+    <div class="combo-label">${d.label}</div>
+  </div>
+`).join('');
+
+// ============================================================
+// Section 3 — curve fitting (NEW)
+// ============================================================
+const fitSvg = document.getElementById('fit-stage');
+const fitReadout = document.getElementById('fit-readout');
+const fitFns = { linear: fitLinear, quadratic: fitQuadratic, wiggly: fitWiggly };
+const fitDescriptions = {
+  linear: "A straight line is simple — but it systematically misses the curve in the real data. <b>Underfit.</b>",
+  quadratic: "A gentle curve tracks the data closely while staying smooth between points. <b>Good fit.</b>",
+  wiggly: "A wiggly function can pass near every point, but it's chasing noise, not the underlying pattern. <b>Overfit.</b>",
+};
+let currentFit = 'quadratic';
+const PAD=50, W=760, H=380;
+function dataToSvg(x,y){
+  const sx = PAD + (x-0.5)/(10.5-0.5) * (W-2*PAD);
+  const sy = (H-PAD) - (y-0)/(1.6-0) * (H-2*PAD);
+  return [sx,sy];
+}
+function renderFit(){
+  fitSvg.innerHTML='';
+  // axes
+  const ax = document.createElementNS(stripNS,'line');
+  [ax].forEach(()=>{});
+  const axisLine=(x1,y1,x2,y2)=>{
+    const l=document.createElementNS(stripNS,'line');
+    l.setAttribute('x1',x1);l.setAttribute('y1',y1);l.setAttribute('x2',x2);l.setAttribute('y2',y2);
+    l.setAttribute('stroke','#D4CCB8'); l.setAttribute('stroke-width','1.5');
+    fitSvg.appendChild(l);
+  };
+  axisLine(PAD,H-PAD,W-PAD,H-PAD);
+  axisLine(PAD,PAD,PAD,H-PAD);
+  const lbl=(x,y,t,anchor)=>{
+    const txt=document.createElementNS(stripNS,'text');
+    txt.setAttribute('x',x); txt.setAttribute('y',y);
+    txt.setAttribute('font-family','JetBrains Mono'); txt.setAttribute('font-size','11px');
+    txt.setAttribute('fill','#A39C8C'); txt.setAttribute('text-anchor',anchor||'middle');
+    txt.textContent=t; fitSvg.appendChild(txt);
+  };
+  lbl(W/2, H-12, 'floor number →');
+  lbl(18, H/2, 'time to fall (s)', 'middle');
+
+  // fit curve path
+  const fn = fitFns[currentFit];
+  let path = 'M ';
+  for(let x=0.6; x<=10.4; x+=0.2){
+    const [sx,sy] = dataToSvg(x, fn(x));
+    path += `${sx},${sy} `;
+  }
+  const p = document.createElementNS(stripNS,'path');
+  p.setAttribute('d', path.trim().replace(/^/, '').replace(' ', 'M').startsWith('M')? path : 'M'+path);
+  p.setAttribute('fill','none'); p.setAttribute('stroke','#B5481F'); p.setAttribute('stroke-width','2.5');
+  fitSvg.appendChild(p);
+
+  // data points
+  FLOOR_DATA.forEach(d=>{
+    const [sx,sy] = dataToSvg(d.x,d.y);
+    const c = document.createElementNS(stripNS,'circle');
+    c.setAttribute('cx',sx); c.setAttribute('cy',sy); c.setAttribute('r',5);
+    c.setAttribute('fill','#1C1A16');
+    fitSvg.appendChild(c);
+  });
+  fitReadout.innerHTML = fitDescriptions[currentFit];
+  pushStripDot('fit');
+}
+document.querySelectorAll('.fit-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.fit-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFit = btn.dataset.fit;
+    renderFit();
+  });
+});
+renderFit();
+
+// ============================================================
+// Section 4 — single neuron (NEW)
+// ============================================================
+const neuronSvg = document.getElementById('neuron-svg');
+const w1Slider = document.getElementById('w1-slider'), w2Slider = document.getElementById('w2-slider'), bSlider = document.getElementById('b-slider');
+const w1Val = document.getElementById('w1-val'), w2Val = document.getElementById('w2-val'), bVal = document.getElementById('b-val');
+const neuronOutVal = document.getElementById('neuron-out-val');
+const SAMPLE_POINT = {x1:0.6, x2:0.3};
+
+function renderNeuron(){
+  const w1 = w1Slider.value/100, w2 = w2Slider.value/100, b = bSlider.value/100;
+  w1Val.textContent = w1.toFixed(2); w2Val.textContent = w2.toFixed(2); bVal.textContent = b.toFixed(2);
+  const out = neuronOutput(SAMPLE_POINT.x1, SAMPLE_POINT.x2, w1, w2, b);
+  neuronOutVal.textContent = out.toFixed(3) + (out===0 ? '  (zeroed by ReLU)' : '');
+
+  neuronSvg.innerHTML = '';
+  const cx1=80, cy1=70, cx2=80, cy2=190, cxN=260, cyN=130, cxO=420, cyO=130;
+  const mkLine=(x1,y1,x2,y2,weight)=>{
+    const l=document.createElementNS(stripNS,'line');
+    l.setAttribute('x1',x1);l.setAttribute('y1',y1);l.setAttribute('x2',x2);l.setAttribute('y2',y2);
+    const mag = Math.min(Math.abs(weight)*5+1, 6);
+    l.setAttribute('stroke', weight>=0 ? '#2C6E6B' : '#B5481F');
+    l.setAttribute('stroke-width', mag);
+    l.setAttribute('opacity', 0.75);
+    neuronSvg.appendChild(l);
+  };
+  mkLine(cx1+22,cy1,cxN-26,cyN-20,w1);
+  mkLine(cx2+22,cy2,cxN-26,cyN+20,w2);
+  const mkNode=(cx,cy,r,fill,label,sub)=>{
+    const c=document.createElementNS(stripNS,'circle');
+    c.setAttribute('cx',cx);c.setAttribute('cy',cy);c.setAttribute('r',r);
+    c.setAttribute('fill',fill); c.setAttribute('stroke','#1C1A16'); c.setAttribute('stroke-width','1.5');
+    neuronSvg.appendChild(c);
+    if(label){
+      const t=document.createElementNS(stripNS,'text');
+      t.setAttribute('x',cx); t.setAttribute('y',cy+4); t.setAttribute('text-anchor','middle');
+      t.setAttribute('font-family','JetBrains Mono'); t.setAttribute('font-size','12px'); t.setAttribute('fill','#1C1A16');
+      t.setAttribute('font-weight','600');
+      t.textContent=label; neuronSvg.appendChild(t);
+    }
+    if(sub){
+      const t2=document.createElementNS(stripNS,'text');
+      t2.setAttribute('x',cx); t2.setAttribute('y',cy+r+18); t2.setAttribute('text-anchor','middle');
+      t2.setAttribute('font-family','JetBrains Mono'); t2.setAttribute('font-size','10px'); t2.setAttribute('fill','#A39C8C');
+      t2.textContent=sub; neuronSvg.appendChild(t2);
+    }
+  };
+  mkNode(cx1,cy1,24,'#F3EFE5', SAMPLE_POINT.x1, 'x₁');
+  mkNode(cx2,cy2,24,'#F3EFE5', SAMPLE_POINT.x2, 'x₂');
+  mkNode(cxN,cyN,30, out>0 ? '#F1DCCB' : '#FFFFFF', 'Σ→f', 'neuron');
+  mkLine(cxN+30,cyN,cxO-26,cyO,1);
+  mkNode(cxO,cyO,26, out>0 ? '#B5481F' : '#E4DFD3', out.toFixed(2), 'output');
+  pushStripDot('neuron');
+}
+[w1Slider,w2Slider,bSlider].forEach(s=> s.addEventListener('input', renderNeuron));
+renderNeuron();
+
+// ============================================================
+// Section 5 — training / loss descent (NEW)
+// ============================================================
+const trainSvg = document.getElementById('train-stage');
+const trainSlider = document.getElementById('train-slider');
+const trainN = document.getElementById('train-n');
+const trainLoss = document.getElementById('train-loss');
+const TW=760, TH=340, TPAD=50;
+function txd(x){ return TPAD + (x+1.1)/2.2 * (TW-2*TPAD); }
+function tyd(y){ return (TH-TPAD) - (y+0.1)/1.3 * (TH-2*TPAD); }
+
+function renderTraining(){
+  const progress = trainSlider.value/100;
+  const examplesSeen = Math.round(progress*progress*50000);
+  trainN.textContent = examplesSeen.toLocaleString();
+  trainSvg.innerHTML='';
+  const axisLine=(x1,y1,x2,y2)=>{
+    const l=document.createElementNS(stripNS,'line');
+    l.setAttribute('x1',x1);l.setAttribute('y1',y1);l.setAttribute('x2',x2);l.setAttribute('y2',y2);
+    l.setAttribute('stroke','#D4CCB8'); l.setAttribute('stroke-width','1.5');
+    trainSvg.appendChild(l);
+  };
+  axisLine(TPAD,TH-TPAD,TW-TPAD,TH-TPAD);
+  axisLine(TPAD,TPAD,TPAD,TH-TPAD);
+
+  // true function (dotted)
+  let truePath='';
+  for(let x=-1;x<=1;x+=0.05){ truePath += `${txd(x)},${tyd(trueFn(x))} `; }
+  const tp=document.createElementNS(stripNS,'path');
+  tp.setAttribute('d','M'+truePath); tp.setAttribute('fill','none');
+  tp.setAttribute('stroke','#A39C8C'); tp.setAttribute('stroke-width','2'); tp.setAttribute('stroke-dasharray','5,5');
+  trainSvg.appendChild(tp);
+
+  // network approximation (solid, converging)
+  let netPath='';
+  for(let x=-1;x<=1;x+=0.04){ netPath += `${txd(x)},${tyd(netApprox(x,progress))} `; }
+  const np=document.createElementNS(stripNS,'path');
+  np.setAttribute('d','M'+netPath); np.setAttribute('fill','none');
+  np.setAttribute('stroke','#B5481F'); np.setAttribute('stroke-width','2.75');
+  trainSvg.appendChild(np);
+
+  const lbl=(x,y,t,anchor)=>{
+    const txt=document.createElementNS(stripNS,'text');
+    txt.setAttribute('x',x); txt.setAttribute('y',y);
+    txt.setAttribute('font-family','JetBrains Mono'); txt.setAttribute('font-size','11px');
+    txt.setAttribute('fill','#A39C8C'); txt.setAttribute('text-anchor',anchor||'middle');
+    txt.textContent=t; trainSvg.appendChild(txt);
+  };
+  lbl(TW-PAD-40, 28, '┄ true pattern', 'end');
+  lbl(TW-PAD-40, 46, '— network fit', 'end');
+  trainSvg.querySelectorAll('text')[trainSvg.querySelectorAll('text').length-1].setAttribute('fill','#B5481F');
+
+  const loss = (1-progress)*(1-progress)*0.95 + 0.02;
+  trainLoss.textContent = loss.toFixed(2);
+  pushStripDot('train');
+}
+trainSlider.addEventListener('input', renderTraining);
+renderTraining();
+
+// ============================================================
+// Section 6 — embeddings
+// ============================================================
+const embedSvg = document.getElementById('embed-svg');
+const catColors = { animal:'#B5481F', plant:'#3F7D52', person:'#6E4C72', tech:'#2C6E6B', emotion:'#A4733C' };
+const catLabels = { animal:'animals', plant:'plants', person:'people / royalty', tech:'technology', emotion:'emotion' };
+function renderEmbeddings(){
+  embedSvg.innerHTML = '';
+  EMBEDDING_WORDS.forEach(d=>{
+    const g = document.createElementNS(stripNS,'g');
+    g.setAttribute('class','embed-pt');
+    g.setAttribute('transform', `translate(${d.x},${d.y})`);
+    const c = document.createElementNS(stripNS,'circle');
+    c.setAttribute('r', 5.5); c.setAttribute('fill', catColors[d.cat]); c.setAttribute('opacity', 0.9);
+    const t = document.createElementNS(stripNS,'text');
+    t.setAttribute('x', 10); t.setAttribute('y', 4); t.textContent = d.w;
+    g.appendChild(c); g.appendChild(t);
+    g.addEventListener('mouseenter', ()=> pushStripDot('embed'));
+    embedSvg.appendChild(g);
+  });
+}
+renderEmbeddings();
+document.getElementById('embed-legend').innerHTML = Object.keys(catColors).map(k=>`
+  <div class="legend-item"><span class="legend-dot" style="background:${catColors[k]}"></span>${catLabels[k]}</div>
+`).join('');
+(function(){
+  const stage = document.getElementById('embed-stage');
+  let panning=false, start={x:0,y:0}, vb=[-400,-260,800,520];
+  function setVB(){ embedSvg.setAttribute('viewBox', vb.join(' ')); }
+  stage.addEventListener('mousedown', e=>{ panning=true; start={x:e.clientX,y:e.clientY}; stage.style.cursor='grabbing'; });
+  window.addEventListener('mouseup', ()=>{ panning=false; stage.style.cursor='grab'; });
+  window.addEventListener('mousemove', e=>{
+    if(!panning) return;
+    const dx=(e.clientX-start.x), dy=(e.clientY-start.y);
+    vb[0]-=dx*0.9; vb[1]-=dy*0.9; start={x:e.clientX,y:e.clientY}; setVB();
+  });
+})();
+
+// ============================================================
+// Section 7 — attention
+// ============================================================
+const ATTN_SENTENCE = ["The","trophy","didn't","fit","in","the","suitcase","because","it","was","too","big"];
+const ATTN_WEIGHTS = { 8: {1:0.62, 6:0.21, 3:0.08, 0:0.05, 11:0.04} };
+const attnSentence = document.getElementById('attn-sentence');
+attnSentence.innerHTML = ATTN_SENTENCE.map((w,i)=>`<span class="word-tok" data-i="${i}">${w}</span>`).join('');
+attnSentence.querySelectorAll('.word-tok').forEach(tok=>{
+  tok.addEventListener('click', ()=>{
+    const i = +tok.dataset.i;
+    attnSentence.querySelectorAll('.word-tok').forEach(t=>{
+      t.classList.remove('active','lit'); t.style.background=''; t.style.color='';
+    });
+    tok.classList.add('active');
+    const weights = ATTN_WEIGHTS[i];
+    if (weights){
+      Object.entries(weights).forEach(([idx,w])=>{
+        const target = attnSentence.querySelector(`[data-i="${idx}"]`);
+        target.classList.add('lit');
+        target.style.background = `rgba(181,72,29,${w})`;
+        target.style.color = w > 0.3 ? '#FAF8F3' : 'var(--ink)';
+      });
+    }
+    pushStripDot('attn');
+  });
+});
+setTimeout(()=> attnSentence.querySelector('[data-i="8"]').click(), 400);
+
+// ============================================================
+// Section 8 — full generation loop
+// ============================================================
+const loopOutput = document.getElementById('loop-output');
+const loopPlay = document.getElementById('loop-play');
+const loopCounter = document.getElementById('loop-counter');
+const LOOP_STEPS = 12;
+let loopRunning = false;
+async function runLoop(){
+  if (loopRunning) return;
+  loopRunning = true; loopPlay.disabled = true; loopPlay.textContent = '● generating…';
+  let words = "Once upon a".split(' ');
+  loopOutput.innerHTML = words.map(w=>`<span class="tk">${w}</span>`).join(' ') + ' ';
+  for (let i=0;i<LOOP_STEPS;i++){
+    await new Promise(r=>setTimeout(r, 420));
+    const preds = getPredictions(words.slice(-6).join(' '));
+    const next = sampleWithTemperature(preds, 0.75);
+    words.push(next);
+    loopOutput.innerHTML = words.map(w=>`<span class="tk">${w}</span>`).join(' ') + ' ';
+    loopCounter.textContent = `step ${i+1} / ${LOOP_STEPS}`;
+    pushStripDot('loop');
+  }
+  loopPlay.disabled = false; loopPlay.textContent = '▶ run again'; loopRunning = false;
+}
+loopPlay.addEventListener('click', runLoop);
+</script>
+</body>
+</html>
